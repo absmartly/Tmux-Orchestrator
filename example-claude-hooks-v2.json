@@ -1,0 +1,25 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash -c 'if echo \"$CLAUDE_TOOL_OUTPUT\" | grep -q \"All.*tests.*pass\\|tests.*passed\"; then /Users/joalves/git_tree/Tmux-Orchestrator/send-claude-message.sh orc:0 \"STN: All tests passing!\"; fi'"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/joalves/git_tree/Tmux-Orchestrator/send-claude-message.sh orc:0 \"STN: Task session completed - Status: $(echo \"$CLAUDE_TOOL_OUTPUT\" | grep -o \"[0-9]*/[0-9]* tests passing\" | tail -1)\""
+          }
+        ]
+      }
+    ]
+  }
+}

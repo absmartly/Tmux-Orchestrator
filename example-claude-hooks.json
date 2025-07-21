@@ -1,0 +1,25 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash -c 'if echo \"$CLAUDE_TOOL_OUTPUT\" | grep -q \"All.*tests.*pass\\|tests.*passed\"; then tmux send-keys -t orc:0 \"STN: All tests passing!\" && sleep 0.5 && tmux send-keys -t orc:0 Enter; fi'"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash -c 'tmux send-keys -t orc:0 \"STN: Task session completed\" && sleep 0.5 && tmux send-keys -t orc:0 Enter'"
+          }
+        ]
+      }
+    ]
+  }
+}

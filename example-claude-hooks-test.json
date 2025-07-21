@@ -1,0 +1,14 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "tmux send-keys -t orc:0.0 'TEST: Hook triggered' ; sleep 1 ; tmux send-keys -t orc:0.0 Enter"
+          }
+        ]
+      }
+    ]
+  }
+}

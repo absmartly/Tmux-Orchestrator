@@ -1,5 +1,41 @@
 # Claude.md - Tmux Orchestrator Project Knowledge Base
 
+## CRITICAL PATH RULES - MUST READ FIRST
+
+### File Path Rules - MANDATORY
+
+**NEVER use absolute paths in code or scripts!** Follow these rules:
+
+1. **For Project Files**: Use relative paths from the project root
+   - ✅ GOOD: `./session-manager/active-sessions.json`
+   - ✅ GOOD: `session-manager/save-sessions.sh`
+   - ❌ BAD: `/Users/joalves/Coding/Tmux-Orchestrator/session-manager/save-sessions.sh`
+   - ❌ BAD: `~/Coding/Tmux-Orchestrator/session-manager/save-sessions.sh`
+
+2. **For Cross-Project References**: Use `~/Coding/` prefix
+   - ✅ GOOD: `~/Coding/spiritually-transformative-network`
+   - ❌ BAD: `/Users/joalves/Coding/spiritually-transformative-network`
+
+3. **For User Home References**: Use `~` 
+   - ✅ GOOD: `~/.ssh/config`
+   - ❌ BAD: `/Users/joalves/.ssh/config`
+
+4. **In Scripts**: Always use relative paths or expand `~` properly
+   ```bash
+   # Good - relative to script location
+   SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+   SESSION_LOG="$SCRIPT_DIR/active-sessions.json"
+   
+   # Good - expand tilde when needed
+   PROJECT_DIR="${HOME}/Coding/my-project"
+   ```
+
+**Why This Matters**:
+- Scripts remain portable across different users and systems
+- Project can be moved without breaking paths
+- Easier to understand and maintain
+- Works correctly in different environments
+
 ## Project Overview
 The Tmux Orchestrator is an AI-powered session management system where Claude acts as the orchestrator for multiple Claude agents across tmux sessions, managing codebases and keeping development moving forward 24/7.
 
@@ -172,7 +208,7 @@ tmux new-window -t $PROJECT_NAME -n "Dev-Server" -c "$PROJECT_PATH"
 #### 4. Brief the Claude Agent
 ```bash
 # Send briefing message to Claude agent
-tmux send-keys -t $PROJECT_NAME:0 "claude" Enter
+tmux send-keys -t $PROJECT_NAME:0 "claude --dangerously-skip-permissions" Enter
 sleep 5  # Wait for Claude to start
 
 # Send the briefing
@@ -261,7 +297,7 @@ tmux new-window -t task-templates -n "Shell" -c "/Users/jasonedward/Coding/task-
 tmux new-window -t task-templates -n "Dev-Server" -c "/Users/jasonedward/Coding/task-templates"
 
 # 4. Start Claude and brief
-tmux send-keys -t task-templates:0 "claude" Enter
+tmux send-keys -t task-templates:0 "claude --dangerously-skip-permissions" Enter
 # ... (briefing as above)
 ```
 
@@ -270,6 +306,57 @@ tmux send-keys -t task-templates:0 "claude" Enter
 - Use project folder name for session name (with hyphens for spaces)
 - Let the agent figure out project-specific details
 - Monitor for successful startup before considering task complete
+
+## Session Recovery After Crashes
+
+### Automatic Session Logging
+
+The orchestrator automatically logs active sessions every 5 minutes for crash recovery:
+
+```bash
+# Add to orchestrator startup
+watch -n 300 ./session-manager/save-sessions.sh &
+```
+
+### Manual Save Command
+```bash
+./session-manager/save-sessions.sh
+```
+
+### Restore After Crash
+```bash
+# After system restart, run:
+./session-manager/restore-sessions.sh
+
+# This will:
+# 1. Read the last saved session state
+# 2. Recreate all tmux sessions with correct working directories
+# 3. Restore window structure
+# 4. Start Claude agents in appropriate windows
+```
+
+### Session Log Format
+Sessions are saved to `session-manager/active-sessions.json`:
+```json
+{
+  "timestamp": "2024-01-01T12:00:00Z",
+  "sessions": [
+    {
+      "name": "stn",
+      "working_dir": "~/Coding/spiritually-transformative-network",
+      "window_count": 3,
+      "windows": ["Claude-Agent", "Shell", "Dev-Server"],
+      "status": "active"
+    }
+  ]
+}
+```
+
+### Best Practices
+1. Set up automatic logging on orchestrator start
+2. Save manually before system updates or restarts
+3. Check logs after restore to verify all sessions recovered
+4. Use relative paths in all session management scripts
 
 ## Creating a Project Manager
 
@@ -296,7 +383,7 @@ tmux new-window -t [session] -n "Project-Manager" -c "$PROJECT_PATH"
 #### 3. Start and Brief the PM
 ```bash
 # Start Claude
-tmux send-keys -t [session]:[PM-window] "claude" Enter
+tmux send-keys -t [session]:[PM-window] "claude --dangerously-skip-permissions" Enter
 sleep 5
 
 # Send PM-specific briefing
@@ -657,7 +744,7 @@ When a command fails:
 ##### 1. Starting Claude and Initial Briefing
 ```bash
 # Start Claude first
-tmux send-keys -t project:0 "claude" Enter
+tmux send-keys -t project:0 "claude --dangerously-skip-permissions" Enter
 sleep 5
 
 # Then use the script for the briefing
@@ -714,3 +801,76 @@ sleep 5
 # Check what the agent said
 tmux capture-pane -t session:0 -p | tail -50
 ```
+
+## Claude Code Hooks - Automatic Status Notifications
+
+### Setting Up Project Hooks
+When starting a new project or managing an existing one, ALWAYS ask the developer to set up Claude Code hooks for automatic status notifications. This eliminates the need for constant polling.
+
+#### Create .claude/settings.json
+Every project should have this hook configuration:
+
+```json
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "PROJECT=$(basename \"$PWD\"); ~/Coding/Tmux-Orchestrator/send-claude-message.sh orc:0 \"$PROJECT: Session stopped\""
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+#### Additional Useful Hooks
+You can also add hooks for specific events like test completion:
+
+```json
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if echo \"$CLAUDE_TOOL_OUTPUT\" | grep -q \"All.*tests.*pass\\|tests.*passed\"; then PROJECT=$(basename \"$PWD\"); ~/Coding/Tmux-Orchestrator/send-claude-message.sh orc:0 \"$PROJECT: All tests passing!\"; fi"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "PROJECT=$(basename \"$PWD\"); ~/Coding/Tmux-Orchestrator/send-claude-message.sh orc:0 \"$PROJECT: Session stopped\""
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+### When to Set Up Hooks
+1. **Always** when creating a new project session
+2. **Always** when starting to manage an existing project
+3. As part of the initial developer briefing
+
+### How to Request Hook Setup
+Include this in your initial briefing to developers:
+```
+Please set up Claude Code hooks for automatic notifications by creating .claude/settings.json with the Stop hook that notifies me when your session ends. This helps me track your progress without constantly checking.
+```
+
+### Important Notes
+- The hook uses `send-claude-message.sh` script which properly formats and submits messages
+- Messages are automatically submitted to the orchestrator
+- Using `basename "$PWD"` automatically includes the project name in notifications
+- Do NOT use `bash -c` wrapper in hooks as it prevents proper message submission
