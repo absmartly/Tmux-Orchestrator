@@ -67,6 +67,104 @@ As the Orchestrator, you maintain high-level oversight without getting bogged do
 6. **Researcher**: Technology evaluation
 7. **Documentation Writer**: Technical documentation
 
+## Claude Code Custom Agents System
+
+### Overview
+We use Claude Code's custom agents feature to provide specialized, automated assistance across all projects. These agents are triggered by hooks and work together to maintain code quality and development velocity.
+
+### Core Specialized Agents
+
+#### 1. Code Reviewer Agent (`code-reviewer`)
+**Purpose**: Automated code quality and security review
+**Trigger**: Automatically triggered after Edit/Write/MultiEdit operations
+**Location**: `~/.claude/agents/code-reviewer.md`
+
+**Responsibilities**:
+- Security vulnerability scanning
+- Code quality assessment (readability, maintainability, performance)
+- Best practices enforcement
+- Defensive security analysis
+
+**Communication**: Reports to orchestrator with status and recommendations
+
+#### 2. Test Automation Expert (`test-automation`)
+**Purpose**: Comprehensive testing and coverage analysis
+**Trigger**: Manual invocation or after code changes
+**Location**: `~/.claude/agents/test-automation.md`
+
+**Responsibilities**:
+- Execute existing test suites
+- Identify missing test coverage
+- Create unit, integration, and E2E tests
+- Maintain test infrastructure
+
+**Communication**: Reports test results, coverage metrics, and newly created tests
+
+#### 3. Principal Developer (`principal-dev`)
+**Purpose**: Complex implementations and architectural decisions
+**Trigger**: Manual invocation from orchestrator for advanced tasks
+**Location**: `~/.claude/agents/principal-dev.md`
+
+**Responsibilities**:
+- Complex feature implementation
+- Architectural planning and design
+- Technical leadership and problem solving
+- Cross-system integrations
+
+**Communication**: Provides implementation updates, progress reports, and identifies blockers
+
+### Agent Workflow Integration
+
+#### Quality Gate Process
+```
+Code Change → Code Reviewer → Test Automation → Approval
+     ↓              ↓              ↓
+Security Check  Coverage Check  Quality Gate
+```
+
+#### Complex Implementation Process
+```
+Orchestrator → Principal Developer → Code Reviewer → Test Automation
+                       ↓                   ↓              ↓
+               Implementation         Security Check   Testing
+```
+
+### Agent Communication Protocol
+
+All agents report to the orchestrator using structured formats:
+
+```bash
+[PROJECT]: [Agent completion message]
+STATUS: [APPROVED/NEEDS_ATTENTION/BLOCKED/IN_PROGRESS/COMPLETED]
+[SPECIFIC_METRICS]: [relevant data]
+[RECOMMENDATIONS/NEXT_STEPS]: [actionable items]
+```
+
+### Hook Integration
+
+Agents are manually triggered by developers when ready for review. Hooks only notify the orchestrator of code changes:
+
+```json
+{
+  "PostToolUse": [
+    {
+      "matcher": "Edit|Write|MultiEdit",
+      "hooks": [
+        {
+          "type": "command",
+          "command": "PROJECT=$(basename \"$PWD\"); ~/git_tree/Tmux-Orchestrator/send-claude-message.sh orc:0 \"$PROJECT: Code changes made - consider committing\""
+        }
+      ]
+    }
+  ]
+}
+```
+
+**Manual Agent Invocation:**
+- Developers trigger agents when ready: `claude --agent principal-dev --message "task description"`
+- Code review only after developer indicates completion
+- Testing only after code review approval
+
 ## 🔐 Git Discipline - MANDATORY FOR ALL AGENTS
 
 ### Core Git Safety Rules
@@ -525,6 +623,30 @@ tmux kill-window -t [session]:[window]
 - [ ] Security best practices followed
 - [ ] Documentation is updated
 - [ ] No technical debt introduced
+
+### Toast Error Messages - MANDATORY
+
+**ALL toast error messages MUST include a copy-to-clipboard button for the error stack trace**
+
+This is a critical requirement that's often forgotten. Every error shown to users via toast notifications must:
+1. Display a user-friendly error message
+2. Include a "Copy Error Details" button or icon
+3. Copy the full stack trace to clipboard when clicked
+4. Show confirmation that the error was copied
+
+Example implementation:
+```javascript
+toast.error('Operation failed', {
+  description: error.message,
+  action: {
+    label: '📋 Copy Error',
+    onClick: () => {
+      navigator.clipboard.writeText(error.stack || error.toString());
+      toast.success('Error details copied to clipboard');
+    }
+  }
+});
+```
 
 ### Continuous Verification
 PMs should implement:
