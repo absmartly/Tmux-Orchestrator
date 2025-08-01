@@ -996,3 +996,174 @@ Please set up Claude Code hooks for automatic notifications by creating .claude/
 - Messages are automatically submitted to the orchestrator
 - Using `basename "$PWD"` automatically includes the project name in notifications
 - Do NOT use `bash -c` wrapper in hooks as it prevents proper message submission
+
+### Complete Hook Templates for New Projects
+
+#### Basic Project Hook Template
+```json
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "PROJECT=$(basename \"$PWD\"); ~/Coding/Tmux-Orchestrator/send-claude-message.sh orc:0 \"$PROJECT: Session stopped\""
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+#### Advanced Project Hook Template with Multiple Notifications
+```json
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "PROJECT=$(basename \"$PWD\"); ~/Coding/Tmux-Orchestrator/send-claude-message.sh orc:0 \"$PROJECT: Code changes made - consider committing\""
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if echo \"$CLAUDE_TOOL_OUTPUT\" | grep -q \"All.*tests.*pass\\|tests.*passed\"; then PROJECT=$(basename \"$PWD\"); ~/Coding/Tmux-Orchestrator/send-claude-message.sh orc:0 \"$PROJECT: All tests passing!\"; fi"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "PROJECT=$(basename \"$PWD\"); ~/Coding/Tmux-Orchestrator/send-claude-message.sh orc:0 \"$PROJECT: Session stopped\""
+          }
+        ]
+      }
+    ],
+    "TaskComplete": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "PROJECT=$(basename \"$PWD\"); ~/Coding/Tmux-Orchestrator/send-claude-message.sh orc:0 \"$PROJECT: Task completed\""
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+#### Development-Focused Hook Template
+```json
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if echo \"$CLAUDE_TOOL_OUTPUT\" | grep -q \"npm run dev\\|yarn dev\\|pnpm dev\"; then PROJECT=$(basename \"$PWD\"); ~/Coding/Tmux-Orchestrator/send-claude-message.sh orc:0 \"$PROJECT: Development server started\"; fi"
+          },
+          {
+            "type": "command",
+            "command": "if echo \"$CLAUDE_TOOL_OUTPUT\" | grep -q \"Error:\\|Failed\\|FAILED\"; then PROJECT=$(basename \"$PWD\"); ~/Coding/Tmux-Orchestrator/send-claude-message.sh orc:0 \"$PROJECT: Error detected - may need assistance\"; fi"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "PROJECT=$(basename \"$PWD\"); ~/Coding/Tmux-Orchestrator/send-claude-message.sh orc:0 \"$PROJECT: Session stopped\""
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+#### Test-Driven Development Hook Template
+```json
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if echo \"$CLAUDE_TOOL_OUTPUT\" | grep -q \"test.*pass\\|tests.*passed\\|All tests passing\"; then PROJECT=$(basename \"$PWD\"); ~/Coding/Tmux-Orchestrator/send-claude-message.sh orc:0 \"$PROJECT: Tests passing ✅\"; fi"
+          },
+          {
+            "type": "command",
+            "command": "if echo \"$CLAUDE_TOOL_OUTPUT\" | grep -q \"test.*fail\\|tests.*failed\\|FAIL\"; then PROJECT=$(basename \"$PWD\"); ~/Coding/Tmux-Orchestrator/send-claude-message.sh orc:0 \"$PROJECT: Tests failing ❌\"; fi"
+          },
+          {
+            "type": "command",
+            "command": "if echo \"$CLAUDE_TOOL_OUTPUT\" | grep -q \"Coverage.*100%\"; then PROJECT=$(basename \"$PWD\"); ~/Coding/Tmux-Orchestrator/send-claude-message.sh orc:0 \"$PROJECT: 100% test coverage achieved! 🎯\"; fi"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "PROJECT=$(basename \"$PWD\"); ~/Coding/Tmux-Orchestrator/send-claude-message.sh orc:0 \"$PROJECT: Session stopped\""
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+### Hook Usage Examples
+
+1. **Notification on Code Changes** - Reminds to commit regularly
+2. **Test Status Monitoring** - Automatically reports test results
+3. **Error Detection** - Alerts orchestrator when errors occur
+4. **Development Server Status** - Notifies when servers start/stop
+5. **Task Completion** - Signals when major tasks are done
+
+### Setting Up Hooks in New Projects
+
+```bash
+# Create .claude directory if it doesn't exist
+mkdir -p .claude
+
+# Create settings.json with desired template
+cat > .claude/settings.json << 'EOF'
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "PROJECT=$(basename \"$PWD\"); ~/Coding/Tmux-Orchestrator/send-claude-message.sh orc:0 \"$PROJECT: Session stopped\""
+          }
+        ]
+      }
+    ]
+  }
+}
+EOF
+```
